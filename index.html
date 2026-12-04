@@ -308,13 +308,13 @@ async function startLiveCamera(){
  catch(err){console.error('Accès caméra impossible',err);alert('Impossible d’ouvrir la caméra. Vérifiez les autorisations du navigateur et, si vous ouvrez le fichier localement, essayez depuis HTTPS ou localhost. Vous pouvez toujours importer une photo.');}
 }
 function stopLiveCamera(){if(liveCameraStream){liveCameraStream.getTracks().forEach(t=>t.stop());liveCameraStream=null;}const v=document.getElementById('liveCameraVideo');if(v)v.srcObject=null;const wrap=document.getElementById('liveCameraWrap');if(wrap)wrap.style.display='none';const cap=document.getElementById('captureLivePhotoBtn'),stop=document.getElementById('stopLiveCameraBtn');if(cap)cap.disabled=true;if(stop)stop.disabled=true;}
-function captureLivePhoto(){const v=document.getElementById('liveCameraVideo');if(!v||!v.videoWidth){alert('La caméra n’est pas encore prête.');return;}const c=document.createElement('canvas');const scale=Math.min(1,1400/v.videoWidth);c.width=Math.round(v.videoWidth*scale);c.height=Math.round(v.videoHeight*scale);c.getContext('2d').drawImage(v,0,0,c.width,c.height);const data=c.toDataURL('image/jpeg',.9);photoImage=new Image();photoImage.onload=()=>{photoMarks=[];const target=document.getElementById('photoCanvas');target.width=photoImage.width;target.height=photoImage.height;drawPhotoCanvas();document.getElementById('photoCanvasWrap').style.display='block';document.getElementById('photoMeta').style.display='block';bindPhotoCanvas();stopLiveCamera();document.getElementById('photoCanvasWrap').scrollIntoView({behavior:'smooth',block:'center'});};photoImage.src=data;}
+function captureLivePhoto(){const v=document.getElementById('liveCameraVideo');if(!v||!v.videoWidth){alert('La caméra n’est pas encore prête.');return;}const c=document.createElement('canvas');const scale=Math.min(1,1400/v.videoWidth);c.width=Math.round(v.videoWidth*scale);c.height=Math.round(v.videoHeight*scale);c.getContext('2d').drawImage(v,0,0,c.width,c.height);const data=c.toDataURL('image/jpeg',.9);photoImage=new Image();photoImage.onload=()=>{photoMarks=[];const target=document.getElementById('photoCanvas');target.width=photoImage.width;target.height=photoImage.height;drawPhotoCanvas();document.getElementById('photoCanvasWrap').style.display='block';bindPhotoCanvas();stopLiveCamera();document.getElementById('photoCanvasWrap').scrollIntoView({behavior:'smooth',block:'center'});};photoImage.src=data;}
 let photoImage=null,photoTool='arrow',photoMarks=[],photoStart=null,photoBase=null;
 function setPhotoTool(t){photoTool=t;['Arrow','Circle','Rect','Free'].forEach(x=>document.getElementById('tool'+x)?.classList.toggle('active',x.toLowerCase()===t))}
-function loadPhotoForEdit(file){if(!file)return;if(!file.type.startsWith('image/'))return alert('Veuillez sélectionner une image.');const reader=new FileReader();reader.onload=()=>{photoImage=new Image();photoImage.onload=()=>{const c=document.getElementById('photoCanvas');const max=1400,scale=Math.min(1,max/photoImage.width);c.width=Math.round(photoImage.width*scale);c.height=Math.round(photoImage.height*scale);photoMarks=[];drawPhotoCanvas();document.getElementById('photoCanvasWrap').style.display='block';document.getElementById('photoMeta').style.display='block';bindPhotoCanvas()};photoImage.src=reader.result};reader.readAsDataURL(file)}
+function loadPhotoForEdit(file){if(!file)return;if(!file.type.startsWith('image/'))return alert('Veuillez sélectionner une image.');const reader=new FileReader();reader.onload=()=>{photoImage=new Image();photoImage.onload=()=>{const c=document.getElementById('photoCanvas');const max=1400,scale=Math.min(1,max/photoImage.width);c.width=Math.round(photoImage.width*scale);c.height=Math.round(photoImage.height*scale);photoMarks=[];drawPhotoCanvas();document.getElementById('photoCanvasWrap').style.display='block';bindPhotoCanvas()};photoImage.src=reader.result};reader.readAsDataURL(file)}
 function drawPhotoCanvas(){const c=document.getElementById('photoCanvas');if(!c||!photoImage)return;const ctx=c.getContext('2d');ctx.clearRect(0,0,c.width,c.height);ctx.drawImage(photoImage,0,0,c.width,c.height);photoMarks.forEach(m=>drawOneMark(ctx,m))}
 function drawOneMark(ctx,m){ctx.save();ctx.strokeStyle=m.color;ctx.fillStyle=m.color;ctx.lineWidth=Math.max(3,Math.round(document.getElementById('photoCanvas').width/300));ctx.lineCap='round';if(m.tool==='circle'){ctx.beginPath();ctx.ellipse((m.x1+m.x2)/2,(m.y1+m.y2)/2,Math.abs(m.x2-m.x1)/2,Math.abs(m.y2-m.y1)/2,0,0,Math.PI*2);ctx.stroke()}else if(m.tool==='rect'){ctx.strokeRect(m.x1,m.y1,m.x2-m.x1,m.y2-m.y1)}else if(m.tool==='arrow'){const a=Math.atan2(m.y2-m.y1,m.x2-m.x1),head=18;ctx.beginPath();ctx.moveTo(m.x1,m.y1);ctx.lineTo(m.x2,m.y2);ctx.stroke();ctx.beginPath();ctx.moveTo(m.x2,m.y2);ctx.lineTo(m.x2-head*Math.cos(a-Math.PI/6),m.y2-head*Math.sin(a-Math.PI/6));ctx.moveTo(m.x2,m.y2);ctx.lineTo(m.x2-head*Math.cos(a+Math.PI/6),m.y2-head*Math.sin(a+Math.PI/6));ctx.stroke()}else if(m.tool==='free'&&m.points){ctx.beginPath();m.points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke()}ctx.restore()}
-function bindPhotoCanvas(){const c=document.getElementById('photoCanvas');if(c.dataset.bound)return;c.dataset.bound='1';const pos=e=>{const r=c.getBoundingClientRect();return {x:(e.clientX-r.left)*c.width/r.width,y:(e.clientY-r.top)*c.height/r.height}};c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);const p=pos(e);photoStart=p;photoBase={tool:photoTool,color:document.getElementById('photoColor').value,x1:p.x,y1:p.y,x2:p.x,y2:p.y,points:[p]}});c.addEventListener('pointermove',e=>{if(!photoBase)return;const p=pos(e);photoBase.x2=p.x;photoBase.y2=p.y;if(photoBase.tool==='free')photoBase.points.push(p);drawPhotoCanvas();drawOneMark(c.getContext('2d'),photoBase)});const end=()=>{if(photoBase){photoMarks.push(photoBase);photoBase=null;drawPhotoCanvas()}};c.addEventListener('pointerup',end);c.addEventListener('pointercancel',end)}
+function bindPhotoCanvas(){const c=document.getElementById('photoCanvas');if(!c||c.dataset.bound)return;c.dataset.bound='1';const pos=e=>{const r=c.getBoundingClientRect();return {x:Math.max(0,Math.min(c.width,(e.clientX-r.left)*c.width/r.width)),y:Math.max(0,Math.min(c.height,(e.clientY-r.top)*c.height/r.height))}};c.addEventListener('pointerdown',e=>{if(!photoImage)return;e.preventDefault();c.setPointerCapture(e.pointerId);const p=pos(e);photoBase={tool:photoTool,color:document.getElementById('photoColor')?.value||'#e53935',x1:p.x,y1:p.y,x2:p.x,y2:p.y,points:[p]}});c.addEventListener('pointermove',e=>{if(!photoBase)return;e.preventDefault();const p=pos(e);photoBase.x2=p.x;photoBase.y2=p.y;if(photoBase.tool==='free')photoBase.points.push(p);drawPhotoCanvas();drawOneMark(c.getContext('2d'),photoBase)});const end=e=>{if(photoBase){if(e&&c.hasPointerCapture?.(e.pointerId))c.releasePointerCapture(e.pointerId);photoMarks.push(photoBase);photoBase=null;drawPhotoCanvas()}};c.addEventListener('pointerup',end);c.addEventListener('pointercancel',end);c.addEventListener('lostpointercapture',()=>{if(photoBase){photoMarks.push(photoBase);photoBase=null;drawPhotoCanvas()}})}
 function undoPhotoMark(){photoMarks.pop();drawPhotoCanvas()}function clearPhotoMarks(){if(confirm('Effacer toutes les annotations de cette photo ?')){photoMarks=[];drawPhotoCanvas()}}
 function saveAnnotatedPhoto(){const comment=(document.getElementById('photoComment')?.value||'').trim();const action=(document.getElementById('photoAction')?.value||'').trim();if(!comment&&!action&&!photoImage){alert('Renseignez au moins un commentaire ou une action.');return;}let data='';if(photoImage){drawPhotoCanvas();data=document.getElementById('photoCanvas').toDataURL('image/jpeg',.82);}answers.photoItems=answers.photoItems||[];answers.photoItems.push({data,comment,action,owner:document.getElementById('photoOwner').value,date:document.getElementById('photoDate').value,status:action?'À faire':'Sans action',createdAt:new Date().toISOString()});persistAudit();photoImage=null;photoMarks=[];stopLiveCamera();renderAudit();toast('Commentaire enregistré')}
 function deleteSavedPhoto(i){if(!confirm('Supprimer cette photo ?'))return;answers.photoItems.splice(i,1);persistAudit();renderAudit()}
@@ -407,7 +407,105 @@ function showHistoryDetail(id){const r=loadHistory().find(x=>x.id===id);if(!r)re
 function historyReportText(r){const sc=scoreRecord(r);const out=[`BILAN VISITE TERRAIN — AGENCE ${r.agency}`,`Date : ${r.date||'Non renseignée'}`,`Auditeur : ${r.visitor||'Non renseigné'}`,`Score global : ${sc.overall===null?'Indisponible':sc.overall+' %'} (${sc.earned.toFixed(1)} / ${sc.possible})`,''];for(const mod of RUBRIQUES){const list=ITEMS.filter(it=>it.rubrique===mod&&(!it.condition||(r.answers[it.condition.id]||{}).response===it.condition.equals));if(!list.length)continue;out.push(`
 ${mod.toUpperCase()}`);for(const it of list){const x=r.answers[it.id]||{};out.push(`${DISPLAY_NUMBER.get(it.id)||it.id}. ${it.point} — ${it.question}`);if(x.response)out.push(`Réponse : ${x.response}`);if(x.subs)for(const [k,v] of Object.entries(x.subs))out.push(`Sous-point ${Number(k.slice(1))+1} : ${v}`);if(x.comment)out.push(`Commentaire : ${x.comment}`);if(x.action)out.push(`Action : ${x.action} | Responsable : ${x.responsable||'—'} | Échéance : ${x.date||'—'} | Suivi : ${x.actionStatus||'À faire'}`);}}return out.join('\n')}
 function downloadHistoryPDF(id){const r=loadHistory().find(x=>x.id===id);if(!r)return;showHistoryDetail(id);window.print()}
-function emailHistoryReport(id){const r=loadHistory().find(x=>x.id===id);if(!r)return;const subject=`Visite terrain — Agence ${r.agency} — ${r.date||''}`;const body=`Bonjour,\n\nVous trouverez ci-joint le détail de la visite de l’agence ${r.agency}, réalisée le ${r.date||'date non renseignée'}.\n\nCordialement,`;alert('Le message va être préparé. Pour joindre le PDF, téléchargez d’abord le bilan PDF depuis la fiche de visite, puis ajoutez-le en pièce jointe dans votre messagerie. L’outil actuel ne peut pas joindre automatiquement un fichier à un e-mail sans service d’envoi connecté.');window.location.href='mailto:?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body)}
+async function emailHistoryReport(id){
+ const r=loadHistory().find(x=>x.id===id);if(!r)return;
+ const subject=`Visite terrain — Agence ${r.agency} — ${r.date||''}`;
+ const body=`Bonjour,\n\nVous trouverez en pièce jointe le bilan de la visite de l’agence ${r.agency} qui a eu lieu le ${r.date||'date non renseignée'}.\n\nBonne journée,`;
+ try{
+  if(!window.jspdf?.jsPDF){
+   await new Promise((resolve,reject)=>{
+    const s=document.createElement('script');
+    s.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+    s.onload=resolve;s.onerror=()=>reject(new Error('La bibliothèque PDF ne se charge pas.'));
+    document.head.appendChild(s);
+   });
+  }
+  const {jsPDF}=window.jspdf;
+  const pdf=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+  const pageW=210,pageH=297,left=16,right=16,usable=pageW-left-right;
+  let y=18,page=1;
+  const navy=[22,48,74],blue=[22,119,184],muted=[92,105,120],line=[220,226,232];
+  const addFooter=()=>{pdf.setDrawColor(...line);pdf.line(left,pageH-14,pageW-right,pageH-14);pdf.setFont('helvetica','normal');pdf.setFontSize(8);pdf.setTextColor(...muted);pdf.text(`Visite terrain DPD — Agence ${r.agency}`,left,pageH-9);pdf.text(`Page ${page}`,pageW-right,pageH-9,{align:'right'});};
+  const newPage=()=>{addFooter();pdf.addPage();page++;y=18;};
+  const ensure=need=>{if(y+need>pageH-20)newPage();};
+  const wrap=(value,max=usable)=>pdf.splitTextToSize(String(value??''),max);
+  const write=(value,{size=9,bold=false,color=[45,55,65],indent=0,gap=1.5}={})=>{
+   if(value===undefined||value===null||String(value)==='')return;
+   pdf.setFont('helvetica',bold?'bold':'normal');pdf.setFontSize(size);pdf.setTextColor(...color);
+   const lines=wrap(value,usable-indent);const h=size*0.42+gap;
+   ensure(lines.length*h+1);
+   pdf.text(lines,left+indent,y);y+=lines.length*h+1;
+  };
+  const heading=(value)=>{
+   ensure(11);pdf.setFillColor(...navy);pdf.roundedRect(left,y-5,usable,8,1.5,1.5,'F');
+   pdf.setFont('helvetica','bold');pdf.setFontSize(10);pdf.setTextColor(255,255,255);pdf.text(String(value).toUpperCase(),left+3,y);y+=8;
+  };
+  // Header and summary
+  pdf.setFillColor(...navy);pdf.rect(0,0,pageW,37,'F');
+  pdf.setFont('helvetica','bold');pdf.setFontSize(17);pdf.setTextColor(255,255,255);pdf.text('BILAN DE VISITE TERRAIN',left,16);
+  pdf.setFont('helvetica','normal');pdf.setFontSize(10);pdf.text(`AGENCE ${r.agency}  •  ${r.date||'Date non renseignée'}`,left,25);
+  pdf.setFontSize(8);pdf.text(`Auditeur : ${r.visitor||'Non renseigné'}`,left,31);
+  y=47;
+  const sc=scoreRecord(r);
+  pdf.setFillColor(239,245,250);pdf.roundedRect(left,y,usable,19,2,2,'F');
+  pdf.setFont('helvetica','bold');pdf.setFontSize(14);pdf.setTextColor(...blue);pdf.text(sc.overall===null?'Score global indisponible':`${sc.overall} %`,left+4,y+8);
+  pdf.setFont('helvetica','normal');pdf.setFontSize(8);pdf.setTextColor(...muted);pdf.text(`${sc.earned.toFixed(1)} points obtenus / ${sc.possible} possibles`,left+4,y+14);
+  pdf.text(`${Object.values(r.answers||{}).filter(x=>x.action).length} action(s) enregistrée(s)`,pageW-right-4,y+11,{align:'right'});
+  y+=26;
+  heading('Synthèse par module');
+  Object.entries(sc.modules).forEach(([name,v])=>{
+   ensure(9);write(`${name} : ${v.percent===null?'—':v.percent+' %'} (${v.earned?.toFixed?.(1)??'—'} / ${v.possible??'—'})`,{size:9,bold:true});
+   pdf.setDrawColor(...line);pdf.line(left,y-1,pageW-right,y-1);y+=2;
+  });
+  heading('Questions et réponses');
+  const visibleItems=ITEMS.filter(it=>!it.condition||((r.answers[it.condition.id]||{}).response===it.condition.equals));
+  RUBRIQUES.forEach(mod=>{
+   const list=visibleItems.filter(it=>it.rubrique===mod);if(!list.length)return;
+   heading(mod);
+   list.forEach(it=>{
+    const x=r.answers[it.id]||{};
+    write(`${DISPLAY_NUMBER.get(it.id)||it.id}. ${it.point}`,{size:9,bold:true,color:navy});
+    write(it.question,{size:8,color:muted});
+    if(x.response)write(`Réponse : ${x.response}`,{size:8});
+    if(x.subs)Object.entries(x.subs).forEach(([k,v])=>write(`Sous-point ${Number(k.slice(1))+1} : ${v}`,{size:8,indent:3}));
+    if(x.comment)write(`Commentaire : ${x.comment}`,{size:8});
+    if(x.action)write(`Action : ${x.action} | Responsable : ${x.responsable||'—'} | Échéance : ${x.date||'—'} | Suivi : ${x.actionStatus||'À faire'}`,{size:8,bold:true});
+    ensure(2);pdf.setDrawColor(...line);pdf.line(left,y,pageW-right,y);y+=3;
+   });
+  });
+  const photos=r.answers.photoItems||[];
+  if(photos.length){
+   heading('Photos et constats');
+   for(let i=0;i<photos.length;i++){
+    const ph=photos[i];write(`Constat ${i+1}`,{size:9,bold:true,color:navy});
+    if(ph.comment)write(`Commentaire : ${ph.comment}`,{size:8});
+    if(ph.action)write(`Action : ${ph.action} | Responsable : ${ph.owner||'—'} | Échéance : ${ph.date||'—'}`,{size:8});
+    if(ph.data){
+     try{
+      const props=pdf.getImageProperties(ph.data);const maxW=usable,maxH=75;let w=maxW,h=w*props.height/props.width;if(h>maxH){h=maxH;w=h*props.width/props.height;}
+      ensure(h+5);pdf.addImage(ph.data,props.fileType||'JPEG',left,y,w,h,undefined,'FAST');y+=h+4;
+     }catch(e){write('[Photo non intégrable dans le PDF]',{size:8,color:muted});}
+    }
+    y+=2;
+   }
+  }
+  addFooter();
+  const filename=`Bilan_visite_agence_${r.agency}_${r.date||'sans_date'}.pdf`;
+  const blob=pdf.output('blob');
+  const file=new File([blob],filename,{type:'application/pdf'});
+  if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
+   await navigator.share({files:[file],title:subject,text:body});
+   toast('Le bilan PDF structuré est prêt à être partagé. Choisis Outlook si proposé.');
+  }else{
+   pdf.save(filename);
+   alert('Le PDF structuré a été téléchargé. Chrome ne permet pas le partage direct de fichiers sur cet ordinateur. Ajoute ce PDF téléchargé en pièce jointe dans Outlook.');
+   window.location.href='mailto:?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);
+  }
+ }catch(err){
+  console.error(err);
+  alert('La création ou le partage du PDF a échoué. Vérifie ta connexion Internet. Tu peux télécharger le bilan avec le bouton « Télécharger en PDF » puis le joindre dans Outlook.');
+ }
+}
 function setHistoryActionStatus(recordId,qid,status){const all=loadHistory();const r=all.find(x=>x.id===recordId);if(!r)return;if(!r.answers[qid])r.answers[qid]={};r.answers[qid].actionStatus=status;localStorage.setItem('dpd_history_v1',JSON.stringify(all));showHistoryDetail(recordId);renderOrg()}
 function actionsForPerson(name){
  if(!name)return [];const list=[];const currentKey=currentAuditId||'__current__';
